@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>FNAF 2 - All 11 Animatronics HD</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; font-family: 'Courier New', monospace; }
+    body { overflow: hidden; background: #020204; color: #fff; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    #vignette {
+      position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(circle, transparent 54%, rgba(0,0,0,0.86) 100%);
+    }
+
+    #hud { position: fixed; inset: 0; pointer-events: none; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; }
+    .top-bar { display: flex; justify-content: space-between; align-items: flex-start; text-shadow: 0 2px 8px #000; }
+    #clock { font-size: 34px; font-weight: bold; letter-spacing: 2px; }
+    #battery-box { font-size: 18px; color: #ffeb3b; background: rgba(0,0,0,0.75); padding: 10px 16px; border: 1px solid rgba(255,235,59,0.5); }
+    #puppet-warning { color: #ff1744; font-weight: bold; font-size: 19px; animation: blink 0.5s infinite; display: none; background: rgba(20,0,0,0.88); padding: 8px 14px; border: 2px solid #ff1744; }
+    #bb-warning { color: #00e5ff; font-weight: bold; font-size: 16px; display: none; margin-top: 5px; }
+
+    .bottom-controls { display: flex; justify-content: center; gap: 12px; pointer-events: auto; flex-wrap: wrap; }
+    button {
+      padding: 12px 18px; font-size: 14px; font-weight: bold; cursor: pointer; letter-spacing: 1px;
+      border: 2px solid rgba(255,255,255,0.85); background: rgba(10, 12, 18, 0.9); color: #fff;
+      transition: all 0.15s ease; box-shadow: 0 4px 12px rgba(0,0,0,0.7);
+    }
+    button:hover { background: #fff; color: #000; }
+    button.active-light { background: #ffeb3b; color: #000; border-color: #ffeb3b; box-shadow: 0 0 18px rgba(255,235,59,0.6); }
+    #btn-mask { border-color: #ff9800; color: #ff9800; }
+    #btn-mask:hover { background: #ff9800; color: #000; }
+
+    #mask-overlay {
+      position: fixed; inset: 0; pointer-events: none; display: none;
+      background:
+        radial-gradient(ellipse 18% 22% at 32% 45%, transparent 65%, rgba(15,8,2,0.97) 100%),
+        radial-gradient(ellipse 18% 22% at 68% 45%, transparent 65%, rgba(15,8,2,0.97) 100%);
+      box-shadow: inset 0 0 120px 60px #0d0600;
+    }
+
+    #cam-ui {
+      position: fixed; inset: 0; background: rgba(10, 30, 15, 0.15); display: none;
+      border: 12px solid #2e7d32; box-shadow: inset 0 0 80px rgba(0,255,80,0.15); pointer-events: none; padding: 24px;
+    }
+    .rec-dot { display: inline-block; width: 13px; height: 13px; background: #ff1744; border-radius: 50%; margin-right: 10px; animation: blink 1s infinite; }
+    .cam-panel { position: absolute; bottom: 85px; right: 25px; pointer-events: auto; background: rgba(5,10,8,0.93); padding: 14px; border: 2px solid #4caf50; width: 350px; }
+    .cam-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 10px; }
+    .cam-btn { padding: 8px; font-size: 11px; border-color: #4caf50; color: #4caf50; }
+    .cam-btn.active { background: #4caf50; color: #000; }
+    #wind-btn { width: 100%; border-color: #00e5ff; color: #00e5ff; display: none; }
+    #wind-btn:active { background: #00e5ff; color: #000; }
+    #music-bar-container { width: 100%; height: 16px; background: #111; border: 1px solid #00e5ff; margin-top: 8px; display: none; padding: 2px; }
+    #music-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #00b0ff, #00e5ff); }
+
+    #screen-overlay {
+      position: fixed; inset: 0; background: radial-gradient(circle, #12151f 0%, #020204 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; text-align: center; padding: 20px;
+    }
+    #screen-overlay h1 { font-size: 40px; color: #ff1744; margin-bottom: 12px; text-shadow: 0 0 20px rgba(255,23,68,0.8); }
+    #screen-overlay p { max-width: 720px; margin-bottom: 24px; line-height: 1.55; color: #ddd; font-size: 15px; }
+
+    @keyframes blink { 50% { opacity: 0; } }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas"></canvas>
+  <div id="vignette"></div>
+
+  <div id="screen-overlay">
+    <h1 id="screen-title">FNAF 2 - LOS 11 ANIMATRÓNICOS (HD)</h1>
+    <p id="screen-desc">
+      Modo Balanceado (Más accesible). Sobrevive hasta las 6:00 AM.<br><br>
+      <b>[RATÓN]</b> Mirar lados | <b>[A]</b> Luz Ducto Izq | <b>[F]</b> Linterna Pasillo | <b>[D]</b> Luz Ducto Der<br>
+      <b>[M]</b> Máscara de Freddy | <b>[C]</b> Monitor de Cámaras<br><br>
+      • <b>Foxy:</b> Alúmbralo en el pasillo con <b>[F]</b>.<br>
+      • <b>Puppet:</b> Dale cuerda a su caja en <b>CAM 06</b>.<br>
+      • <b>Golden Freddy:</b> Ponte la máscara <b>[M]</b> o abre cámaras <b>[C]</b> rápido si aparece sentado.<br>
+      • <b>Todos los demás (Toys, Withereds, Mangle y BB):</b> Ponte la máscara <b>[M]</b> cuando entren o estén en el conducto.
+    </p>
+    <button onclick="startGame()" style="font-size: 18px; padding: 15px 30px;">INICIAR TURNO (12:00 AM)</button>
+  </div>
+
+  <div id="mask-overlay"></div>
+
+  <div id="cam-ui">
+    <h2 id="cam-title" style="text-shadow: 2px 2px #000;"><span class="rec-dot"></span>CAM 01 - ESCENARIO TOY</h2>
+    <p id="cam-status" style="color:#4caf50; margin-top:6px; font-weight:bold; text-shadow: 1px 1px #000;">Sin actividad</p>
+    <div class="cam-panel">
+      <div class="cam-grid">
+        <button class="cam-btn active" onclick="switchCam(0)">CAM 01: Escenario</button>
+        <button class="cam-btn" onclick="switchCam(1)">CAM 02: Partes/Serv</button>
+        <button class="cam-btn" onclick="switchCam(2)">CAM 03: Pasillo</button>
+        <button class="cam-btn" onclick="switchCam(3)">CAM 04: Ducto Izq</button>
+        <button class="cam-btn" onclick="switchCam(4)">CAM 05: Ducto Der</button>
+        <button class="cam-btn" onclick="switchCam(5)">CAM 06: Caja Música</button>
+      </div>
+      <button id="wind-btn" onmousedown="winding = true" onmouseup="winding = false" onmouseleave="winding = false">
+        MANTENER: DAR CUERDA
+      </button>
+      <div id="music-bar-container"><div id="music-bar"></div></div>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div class="top-bar">
+      <div>
+        <div id="clock">12:00 AM</div>
+        <div style="font-size: 13px; color: #aaa; margin-top: 4px;">NOCHE 1 • 11 ANIMATRÓNICOS</div>
+      </div>
+      <div id="puppet-warning">⚠ ¡CAJA DE MÚSICA BAJA! (CAM 06) ⚠</div>
+      <div id="battery-box">
+        BATERÍA: <span id="battery">100</span>%
+        <div id="bb-warning">¡BB ROBÓ TUS PILAS!</div>
+      </div>
+    </div>
+
+    <div class="bottom-controls">
+      <button id="btn-left" onclick="toggleLeftVent()">[A] DUCTO IZQ</button>
+      <button id="btn-hall" onclick="toggleHallLight()">[F] LINTERNA</button>
+      <button id="btn-right" onclick="toggleRightVent()">[D] DUCTO DER</button>
+      <button id="btn-mask" onclick="toggleMask()">[M] MÁSCARA</button>
+      <button id="btn-cam" onclick="toggleCam()">[C] CÁMARAS</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    let gameActive = false;
+    let jumpscareTarget = null;
+    let jumpscareTimer = 0;
+    let jumpscareReason = "";
+
+    let timeSeconds = 0;
+    let battery = 100;
+    let musicBox = 100;
+    let bbDisabledLights = false;
+    let fanAngle = 0;
+    let lightFlicker = 1;
+    let flickerTimer = 0;
+
+    let leftVentOn = false;
+    let flashlightOn = false;
+    let rightVentOn = false;
+    let maskOn = false;
+    let camOpen = false;
+    let currentCam = 0;
+    let winding = false;
+    let mouseX = 0;
+    let cameraOffsetX = 0;
+
+    // Estados de los 11 animatrónicos
+    // 0: Inicio, 1: Ducto/Pasillo, 2: En Oficina
+    let ai = {
+      toyFreddy: { state: 0, timer: 0 },
+      toyBonnie: { state: 0, timer: 0 },
+      toyChica: { state: 0, timer: 0 },
+      mangle: { state: 0, timer: 0 },
+      bb: { state: 0, timer: 0 },
+      wFreddy: { state: 0, timer: 0 },
+      wBonnie: { state: 0, timer: 0 },
+      wChica: { state: 0, timer: 0 },
+      foxy: { active: false, timer: 0, stun: 0 },
+      golden: { active: false, timer: 0, cooldown: 0 }
+    };
+
+    const camNames = [
+      "CAM 01 - ESCENARIO PRINCIPAL",
+      "CAM 02 - PARTES Y SERVICIOS",
+      "CAM 03 - PASILLO CENTRAL",
+      "CAM 04 - CONDUCTO IZQUIERDO",
+      "CAM 05 - CONDUCTO DERECHO",
+      "CAM 06 - RINCÓN DE PREMIOS"
+    ];
+
+    window.addEventListener('mousemove', (e) => {
+      mouseX = (e.clientX / width) * 2 - 1;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!gameActive || jumpscareTarget) return;
+      const k = e.key.toLowerCase();
+      if (k === 'a') toggleLeftVent();
+      if (k === 'f') toggleHallLight();
+      if (k === 'd') toggleRightVent();
+      if (k === 'm' && !camOpen) toggleMask();
+      if (k === 'c' && !maskOn) toggleCam();
+    });
+
+    function updateLightButtons() {
+      document.getElementById('btn-left').classList.toggle('active-light', leftVentOn);
+      document.getElementById('btn-hall').classList.toggle('active-light', flashlightOn);
+      document.getElementById('btn-right').classList.toggle('active-light', rightVentOn);
+    }
+
+    function turnOffLights() {
+      leftVentOn = false; flashlightOn = false; rightVentOn = false;
+      updateLightButtons();
+    }
+
+    function toggleLeftVent() {
+      if (maskOn || camOpen || battery <= 0 || bbDisabledLights) return;
+      const next = !leftVentOn; turnOffLights(); leftVentOn = next; updateLightButtons();
+    }
+
+    function toggleHallLight() {
+      if (maskOn || camOpen || battery <= 0 || bbDisabledLights) return;
+      const next = !flashlightOn; turnOffLights(); flashlightOn = next; updateLightButtons();
+    }
+
+    function toggleRightVent() {
+      if (maskOn || camOpen || battery <= 0 || bbDisabledLights) return;
+      const next = !rightVentOn; turnOffLights(); rightVentOn = next; updateLightButtons();
+    }
+
+    function toggleMask() {
+      maskOn = !maskOn;
+      if (maskOn) turnOffLights();
+      document.getElementById('mask-overlay').style.display = maskOn ? 'block' : 'none';
+    }
+
+    function toggleCam() {
+      camOpen = !camOpen;
+      if (camOpen) turnOffLights();
+      document.getElementById('cam-ui').style.display = camOpen ? 'block' : 'none';
+      if (!camOpen) winding = false;
+      else switchCam(currentCam);
+    }
+
+    function switchCam(index) {
+      currentCam = index;
+      document.querySelectorAll('.cam-btn').forEach((b, i) => b.classList.toggle('active', i === index));
+      document.getElementById('cam-title').innerHTML = `<span class="rec-dot"></span>${camNames[index]}`;
+      const showMusic = (index === 5);
+      document.getElementById('wind-btn').style.display = showMusic ? 'block' : 'none';
+      document.getElementById('music-bar-container').style.display = showMusic ? 'block' : 'none';
+    }
+
+    // --- RENDERIZADO HD DE LOS 11 ANIMATRÓNICOS ---
+    function drawToyFreddy(x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.fillStyle = "#6d4c41"; ctx.beginPath(); ctx.roundRect(-52, 0, 104, 140, 26); ctx.fill();
+      ctx.fillStyle = "#a1887f"; ctx.beginPath(); ctx.ellipse(0, 72, 34, 48, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#111"; ctx.fillRect(-10, 42, 8, 8); ctx.fillRect(-10, 62, 8, 8);
+      ctx.fillStyle = "#d50000"; ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(-20, 4); ctx.lineTo(-20, 24); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(20, 4); ctx.lineTo(20, 24); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#6d4c41"; ctx.beginPath(); ctx.arc(0, -40, 42, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-36, -74, 14, 0, Math.PI * 2); ctx.arc(36, -74, 14, 0, Math.PI * 2); ctx.fill();
+      // Sombrero de copa con cinta roja
+      ctx.fillStyle = "#111"; ctx.fillRect(-26, -86, 52, 8); ctx.fillRect(-18, -118, 36, 32);
+      ctx.fillStyle = "#d50000"; ctx.fillRect(-18, -94, 36, 7);
+      // Mejillas y ojos azules
+      ctx.fillStyle = "#ff1744"; ctx.beginPath(); ctx.arc(-28, -28, 8, 0, Math.PI * 2); ctx.arc(28, -28, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-15, -48, 10, 0, Math.PI * 2); ctx.arc(15, -48, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#00b0ff"; ctx.beginPath(); ctx.arc(-15, -48, 6, 0, Math.PI * 2); ctx.arc(15, -48, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(-15, -48, 2.5, 0, Math.PI * 2); ctx.arc(15, -48, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawToyBonnie(x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.fillStyle = "#0288d1"; ctx.beginPath(); ctx.roundRect(-48, 0, 96, 138, 22); ctx.fill();
+      ctx.fillStyle = "#81d4fa"; ctx.beginPath(); ctx.ellipse(0, 70, 30, 48, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#d50000"; ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(-20, 2); ctx.lineTo(-20, 22); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(20, 2); ctx.lineTo(20, 22); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#0288d1"; ctx.fillRect(-28, -148, 16, 72); ctx.fillRect(12, -148, 16, 72);
+      ctx.fillStyle = "#81d4fa"; ctx.fillRect(-24, -140, 8, 56); ctx.fillRect(16, -140, 8, 56);
+      ctx.fillStyle = "#0288d1"; ctx.beginPath(); ctx.arc(0, -40, 40, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ff1744"; ctx.beginPath(); ctx.arc(-26, -28, 8, 0, Math.PI * 2); ctx.arc(26, -28, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-14, -48, 10, 0, Math.PI * 2); ctx.arc(14, -48, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#00e676"; ctx.beginPath(); ctx.arc(-14, -48, 6, 0, Math.PI * 2); ctx.arc(14, -48, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(-14, -48, 2.5, 0, Math.PI * 2); ctx.arc(14, -48, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawToyChica(x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.fillStyle = "#fbc02d"; ctx.beginPath(); ctx.roundRect(-45, 0, 90, 134, 22); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 20, 36, 0, Math.PI); ctx.fill();
+      ctx.fillStyle = "#e91e63"; ctx.font = "bold 10px Arial"; ctx.fillText("PARTY!", -18, 38);
+      ctx.fillStyle = "#fbc02d"; ctx.beginPath(); ctx.moveTo(0, -78); ctx.lineTo(-12, -106); ctx.lineTo(0, -95); ctx.lineTo(12, -106); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -40, 38, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ff4081"; ctx.beginPath(); ctx.arc(-25, -28, 8, 0, Math.PI * 2); ctx.arc(25, -28, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ff6d00"; ctx.beginPath(); ctx.moveTo(-14, -30); ctx.lineTo(14, -30); ctx.lineTo(0, -14); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(-14, -48, 10, 0, Math.PI * 2); ctx.arc(14, -48, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-14, -48, 3, 0, Math.PI * 2); ctx.arc(14, -48, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    function drawMangle(x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      // Cables y endoesqueleto enredado
+      ctx.strokeStyle = "#78909c"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(-40, 120); ctx.lineTo(0, 20); ctx.lineTo(45, 110); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-25, 0); ctx.lineTo(35, 65); ctx.stroke();
+      // Segunda cabeza de endoesqueleto
+      ctx.fillStyle = "#455a64"; ctx.fillRect(28, -25, 24, 24);
+      ctx.fillStyle = "#ffea00"; ctx.beginPath(); ctx.arc(40, -14, 5, 0, Math.PI * 2); ctx.fill();
+      // Cabeza blanca y rosa de Mangle
+      ctx.fillStyle = "#fafafa"; ctx.beginPath(); ctx.arc(-5, -45, 38, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#f48fb1"; ctx.fillRect(-32, -115, 14, 45); ctx.fillRect(10, -115, 14, 45);
+      ctx.fillStyle = "#d50000"; ctx.beginPath(); ctx.arc(-28, -32, 8, 0, Math.PI * 2); ctx.arc(20, -32, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffea00"; ctx.beginPath(); ctx.arc(-18, -50, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(10, -50, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawBalloonBoy(x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      // Cuerpo rayado rojo y azul
+      ctx.fillStyle = "#d32f2f"; ctx.beginPath(); ctx.roundRect(-42, 0, 84, 120, 20); ctx.fill();
+      ctx.fillStyle = "#1976d2"; ctx.fillRect(-42, 35, 84, 25); ctx.fillRect(-42, 80, 84, 25);
+      // Cartel "BALLOONS!"
+      ctx.fillStyle = "#fff8e1"; ctx.fillRect(-75, 25, 42, 65);
+      ctx.fillStyle = "#111"; ctx.font = "bold 8px Arial"; ctx.fillText("BALLOONS", -73, 58);
+      // Cabeza y gorra con hélice
+      ctx.fillStyle = "#ffcc80"; ctx.beginPath(); ctx.arc(0, -38, 36, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#d32f2f"; ctx.beginPath(); ctx.arc(0, -52, 34, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = "#ffeb3b"; ctx.fillRect(-22, -92, 44, 5);
+      ctx.fillStyle = "#ff1744"; ctx.beginPath(); ctx.arc(-22, -28, 8, 0, Math.PI * 2); ctx.arc(22, -28, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#1976d2"; ctx.beginPath(); ctx.arc(-13, -44, 7, 0, Math.PI * 2); ctx.arc(13, -44, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawWitheredFreddy(x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.fillStyle = "#4e342e"; ctx.fillRect(-52, 0, 104, 145);
+      ctx.fillStyle = "#111"; ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(-20, 2); ctx.lineTo(-20, 22); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(20, 2); ctx.lineTo(20, 22); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#4e342e"; ctx.beginPath(); ctx.roundRect(-42, -80, 84, 72, 16); ctx.fill();
+      ctx.beginPath(); ctx.arc(-38, -76, 14, 0, Math.PI * 2); ctx.arc(38, -76, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#111"; ctx.fillRect(-26, -88, 52, 8); ctx.fillRect(-18, -118, 36, 30);
+      ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(-16, -52, 10, 0, Math.PI * 2); ctx.arc(16, -52, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-16, -52, 3, 0, Math.PI * 2); ctx.arc(16, -52, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawWitheredBonnie(x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.fillStyle = "#283593"; ctx.fillRect(-50, 0, 100, 145);
+      ctx.fillStyle = "#d50000"; ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(-20, 2); ctx.lineTo(-20, 22); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(20, 2); ctx.lineTo(20, 22); ctx.closePath(); ctx.fill();
+      // Orejas dobladas
+      ctx.fillStyle = "#283593"; ctx.fillRect(-28, -140, 16, 65); ctx.fillRect(12, -120, 16, 45);
+      // Cabeza sin rostro mostrando endoesqueleto oscuro y ojos rojos
+      ctx.fillStyle = "#283593"; ctx.beginPath(); ctx.roundRect(-40, -80, 80, 72, 16); ctx.fill();
+      ctx.fillStyle = "#08080c"; ctx.beginPath(); ctx.roundRect(-30, -70, 60, 56, 10); ctx.fill();
+      ctx.strokeStyle = "#d50000"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-20, -68); ctx.lineTo(-10, -40); ctx.moveTo(22, -68); ctx.lineTo(12, -35); ctx.stroke();
+      ctx.fillStyle = "#ff1744"; ctx.shadowColor = "#ff1744"; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(-14, -52, 6, 0, Math.PI * 2); ctx.arc(14, -52, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.restore();
+    }
+
+    function drawWitheredChica(x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.fillStyle = "#f57f17"; ctx.fillRect(-52, 0, 104, 145);
+      ctx.fillStyle = "#eee"; ctx.beginPath(); ctx.arc(0, 20, 38, 0, Math.PI); ctx.fill();
+      ctx.fillStyle = "#f57f17"; ctx.beginPath(); ctx.roundRect(-42, -82, 84, 74, 16); ctx.fill();
+      // Mandíbula desencajada abierta con endoesqueleto
+      ctx.fillStyle = "#e65100"; ctx.fillRect(-26, -42, 52, 12);
+      ctx.fillStyle = "#111"; ctx.fillRect(-22, -30, 44, 22);
+      ctx.fillStyle = "#e65100"; ctx.fillRect(-26, -12, 52, 14);
+      ctx.fillStyle = "#e040fb"; ctx.beginPath(); ctx.arc(-16, -56, 9, 0, Math.PI * 2); ctx.arc(16, -56, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawWitheredFoxy(x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.fillStyle = "#b71c1c"; ctx.fillRect(-46, 0, 92, 138);
+      ctx.fillStyle = "#101418"; ctx.beginPath(); ctx.ellipse(0, 52, 24, 30, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#cfd8dc"; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(-56, 98, 16, 0.2, Math.PI * 1.45); ctx.stroke();
+      ctx.fillStyle = "#c62828";
+      ctx.beginPath(); ctx.moveTo(-36, -72); ctx.lineTo(-50, -110); ctx.lineTo(-16, -82); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(36, -72); ctx.lineTo(50, -110); ctx.lineTo(16, -82); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-38, -78, 76, 68, 14); ctx.fill();
+      ctx.fillStyle = "#e57373"; ctx.fillRect(-22, -36, 44, 22);
+      ctx.fillStyle = "#ffea00"; ctx.beginPath(); ctx.arc(-15, -52, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(15, -52, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPuppet(x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.fillStyle = "#0a0a0a"; ctx.fillRect(-25, 0, 50, 150);
+      ctx.fillStyle = "#fff"; for (let sy = 15; sy < 140; sy += 22) ctx.fillRect(-25, sy, 50, 6);
+      ctx.fillStyle = "#fafafa"; ctx.beginPath(); ctx.ellipse(0, -45, 36, 46, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(-14, -52, 9, 0, Math.PI * 2); ctx.arc(14, -52, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#7b1fa2"; ctx.fillRect(-18, -42, 7, 26); ctx.fillRect(11, -42, 7, 26);
+      ctx.fillStyle = "#d50000"; ctx.beginPath(); ctx.arc(-24, -38, 6, 0, Math.PI * 2); ctx.arc(24, -38, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawGoldenFreddy(x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      // Pose desplomada
+      ctx.fillStyle = "#fbc02d"; ctx.beginPath(); ctx.roundRect(-55, 15, 110, 120, 24); ctx.fill();
+      ctx.fillStyle = "#111"; ctx.beginPath(); ctx.moveTo(0, 25); ctx.lineTo(-18, 16); ctx.lineTo(-18, 34); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, 25); ctx.lineTo(18, 16); ctx.lineTo(18, 34); ctx.closePath(); ctx.fill();
+      ctx.save(); ctx.rotate(-0.18);
+      ctx.fillStyle = "#fbc02d"; ctx.beginPath(); ctx.roundRect(-42, -72, 84, 70, 16); ctx.fill();
+      ctx.beginPath(); ctx.arc(-38, -68, 14, 0, Math.PI * 2); ctx.arc(38, -68, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#111"; ctx.fillRect(-24, -80, 48, 8); ctx.fillRect(-16, -108, 32, 28);
+      ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(-16, -45, 10, 0, Math.PI * 2); ctx.arc(16, -45, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-16, -45, 2.5, 0, Math.PI * 2); ctx.arc(16, -45, 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.restore();
+    }
+    function drawOfficeHD() {
+      const pan = -cameraOffsetX * 340;
+      const cx = width / 2 + pan;
+
+      const wallGrad = ctx.createLinearGradient(0, 0, 0, height * 0.7);
+      wallGrad.addColorStop(0, "#0d1017");
+      wallGrad.addColorStop(0.5, `rgba(28, 34, 46, ${lightFlicker})`);
+      wallGrad.addColorStop(1, "#0b0d12");
+      ctx.fillStyle = wallGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      const stripeY = height * 0.37;
+      for (let sx = -500; sx < width + 500; sx += 32) {
+        ctx.fillStyle = (Math.floor((sx - pan) / 32) % 2 === 0) ? "#8e0000" : "#cfd8dc";
+        ctx.fillRect(sx, stripeY, 32, 16);
+      }
+
+      // Suelo con baldosas
+      const floorY = height * 0.65;
+      ctx.fillStyle = "#090a0e";
+      ctx.fillRect(0, floorY, width, height - floorY);
+      for (let tx = -600; tx < width + 600; tx += 70) {
+        ctx.fillStyle = (Math.floor((tx - pan) / 70) % 2 === 0) ? "#161922" : "#262b38";
+        ctx.fillRect(tx, floorY, 70, height - floorY);
+      }
+
+      // PASILLO CENTRAL
+      const hallW = 360, hallH = height * 0.56, hallY = height * 0.09;
+      ctx.fillStyle = flashlightOn ? "#262d3d" : "#040507";
+      ctx.fillRect(cx - hallW / 2, hallY, hallW, hallH);
+
+      if (flashlightOn) {
+        const beamGrad = ctx.createRadialGradient(cx, hallY + hallH * 0.5, 20, cx, hallY + hallH * 0.5, 220);
+        beamGrad.addColorStop(0, "rgba(255, 255, 230, 0.42)");
+        beamGrad.addColorStop(1, "rgba(255, 255, 230, 0)");
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(cx - hallW / 2, hallY, hallW, hallH);
+
+        if (ai.foxy.active) drawWitheredFoxy(cx, hallY + hallH * 0.58, 1.15);
+        else if (ai.toyFreddy.state === 1) drawToyFreddy(cx - 50, hallY + hallH * 0.58, 1.1);
+        else if (ai.wFreddy.state === 1) drawWitheredFreddy(cx + 50, hallY + hallH * 0.58, 1.1);
+      } else if (ai.foxy.active) {
+        ctx.fillStyle = "#ffea00";
+        ctx.fillRect(cx - 18, hallY + hallH * 0.38, 7, 7);
+      }
+
+      ctx.strokeStyle = "#1f2430"; ctx.lineWidth = 10;
+      ctx.strokeRect(cx - hallW / 2, hallY, hallW, hallH);
+
+      // CONDUCTO IZQUIERDO (Toy Chica, Balloon Boy, Withered Bonnie)
+      const leftVentX = cx - 750, ventY = height * 0.42, vw = 200, vh = 180;
+      ctx.fillStyle = "#263238"; ctx.fillRect(leftVentX - 12, ventY - 12, vw + 24, vh + 24);
+      ctx.fillStyle = leftVentOn ? "#455a64" : "#050709"; ctx.fillRect(leftVentX, ventY, vw, vh);
+      if (leftVentOn) {
+        if (ai.toyChica.state === 1) drawToyChica(leftVentX + 100, ventY + 98, 0.78);
+        else if (ai.bb.state === 1) drawBalloonBoy(leftVentX + 100, ventY + 98, 0.78);
+        else if (ai.wBonnie.state === 1) drawWitheredBonnie(leftVentX + 100, ventY + 98, 0.78);
+      }
+
+      // CONDUCTO DERECHO (Toy Bonnie, Mangle, Withered Chica)
+      const rightVentX = cx + 550;
+      ctx.fillStyle = "#263238"; ctx.fillRect(rightVentX - 12, ventY - 12, vw + 24, vh + 24);
+      ctx.fillStyle = rightVentOn ? "#455a64" : "#050709"; ctx.fillRect(rightVentX, ventY, vw, vh);
+      if (rightVentOn) {
+        if (ai.toyBonnie.state === 1) drawToyBonnie(rightVentX + 100, ventY + 98, 0.78);
+        else if (ai.mangle.state === 1) drawMangle(rightVentX + 100, ventY + 98, 0.78);
+        else if (ai.wChica.state === 1) drawWitheredChica(rightVentX + 100, ventY + 98, 0.78);
+      }
+
+      // ESCRITORIO Y VENTILADOR
+      const deskY = height * 0.67;
+      ctx.fillStyle = "#3e2723"; ctx.fillRect(cx - 380, deskY, 760, height - deskY);
+      ctx.fillStyle = "#6d4c41"; ctx.fillRect(cx - 400, deskY - 12, 800, 22);
+
+      const fanX = cx + 210, fanY = deskY - 75;
+      ctx.fillStyle = "#263238"; ctx.fillRect(fanX - 8, fanY, 16, 65); ctx.fillRect(fanX - 30, fanY + 58, 60, 10);
+      ctx.save(); ctx.translate(fanX, fanY); ctx.rotate(fanAngle);
+      ctx.fillStyle = "#607d8b";
+      for (let i = 0; i < 3; i++) { ctx.rotate((Math.PI * 2) / 3); ctx.fillRect(-6, -40, 12, 40); }
+      ctx.restore();
+      ctx.strokeStyle = "#90a4ae"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(fanX, fanY, 44, 0, Math.PI * 2); ctx.stroke();
+
+      // ANIMATRÓNICOS DENTRO DE LA OFICINA
+      if (ai.toyFreddy.state === 2) drawToyFreddy(cx, height * 0.48, 1.5);
+      if (ai.wFreddy.state === 2) drawWitheredFreddy(cx, height * 0.48, 1.5);
+      if (ai.toyChica.state === 2) drawToyChica(cx - 160, height * 0.48, 1.45);
+      if (ai.wBonnie.state === 2) drawWitheredBonnie(cx - 160, height * 0.48, 1.45);
+      if (ai.toyBonnie.state === 2) drawToyBonnie(cx + 160, height * 0.48, 1.45);
+      if (ai.wChica.state === 2) drawWitheredChica(cx + 160, height * 0.48, 1.45);
+      if (ai.mangle.state === 2) drawMangle(cx + 180, height * 0.25, 1.25);
+      if (ai.bb.state === 2) drawBalloonBoy(cx - 230, height * 0.56, 1.15);
+      if (ai.golden.active) drawGoldenFreddy(cx - 190, height * 0.55, 1.3);
+    }
+
+    function drawCameraFeedHD() {
+      ctx.fillStyle = "#08120a"; ctx.fillRect(0, 0, width, height);
+      const cx = width / 2, cy = height / 2;
+
+      if (currentCam === 0) {
+        ctx.fillStyle = "#132418"; ctx.fillRect(cx - 340, cy - 140, 680, 300);
+        if (ai.toyFreddy.state === 0) drawToyFreddy(cx, cy + 10, 1.05);
+        if (ai.toyChica.state === 0) drawToyChica(cx - 160, cy + 15, 1.0);
+        if (ai.toyBonnie.state === 0) drawToyBonnie(cx + 160, cy + 15, 1.0);
+      } else if (currentCam === 1) {
+        ctx.fillStyle = "#111e15"; ctx.fillRect(cx - 340, cy - 140, 680, 300);
+        if (ai.wFreddy.state === 0) drawWitheredFreddy(cx, cy + 15, 1.0);
+        if (ai.wBonnie.state === 0) drawWitheredBonnie(cx - 170, cy + 15, 1.0);
+        if (ai.wChica.state === 0) drawWitheredChica(cx + 170, cy + 15, 1.0);
+      } else if (currentCam === 2) {
+        ctx.fillStyle = "#101e14"; ctx.fillRect(cx - 220, cy - 160, 440, 320);
+        if (ai.foxy.active) drawWitheredFoxy(cx, cy + 25, 1.2);
+        else if (ai.toyFreddy.state === 1) drawToyFreddy(cx - 60, cy + 25, 1.15);
+        else if (ai.wFreddy.state === 1) drawWitheredFreddy(cx + 60, cy + 25, 1.15);
+      } else if (currentCam === 3) {
+        ctx.fillStyle = "#0d1710"; ctx.fillRect(cx - 180, cy - 120, 360, 240);
+        if (ai.toyChica.state === 1) drawToyChica(cx, cy + 18, 1.15);
+        else if (ai.bb.state === 1) drawBalloonBoy(cx, cy + 18, 1.15);
+        else if (ai.wBonnie.state === 1) drawWitheredBonnie(cx, cy + 18, 1.15);
+      } else if (currentCam === 4) {
+        ctx.fillStyle = "#0d1710"; ctx.fillRect(cx - 180, cy - 120, 360, 240);
+        if (ai.toyBonnie.state === 1) drawToyBonnie(cx, cy + 18, 1.15);
+        else if (ai.mangle.state === 1) drawMangle(cx, cy + 18, 1.15);
+        else if (ai.wChica.state === 1) drawWitheredChica(cx, cy + 18, 1.15);
+      } else if (currentCam === 5) {
+        ctx.fillStyle = "#1a237e"; ctx.fillRect(cx - 130, cy - 70, 260, 160);
+        ctx.strokeStyle = "#00e5ff"; ctx.lineWidth = 4; ctx.strokeRect(cx - 130, cy - 70, 260, 160);
+        ctx.fillStyle = "#fff"; ctx.font = "bold 20px Courier New"; ctx.fillText("CAJA DE MÚSICA", cx - 90, cy + 15);
+      }
+
+      ctx.fillStyle = "rgba(180, 255, 200, 0.07)";
+      for (let i = 0; i < 140; i++) ctx.fillRect(Math.random() * width, Math.random() * height, Math.random() * 40 + 5, 2);
+    }
+    function triggerJumpscare(who, reason) {
+      if (camOpen) toggleCam();
+      if (maskOn) toggleMask();
+      turnOffLights();
+      jumpscareTarget = who;
+      jumpscareTimer = 0;
+      jumpscareReason = reason;
+    }
+
+    function startGame() {
+      document.getElementById('screen-overlay').style.display = 'none';
+      gameActive = true;
+      jumpscareTarget = null;
+      timeSeconds = 0; battery = 100; musicBox = 100;
+      bbDisabledLights = false;
+      document.getElementById('bb-warning').style.display = 'none';
+
+      for (let key in ai) {
+        if (ai[key].state !== undefined) { ai[key].state = 0; ai[key].timer = 0; }
+      }
+      ai.foxy = { active: false, timer: 0, stun: 0 };
+      ai.golden = { active: false, timer: 0, cooldown: 15 };
+
+      if (maskOn) toggleMask();
+      if (camOpen) toggleCam();
+      turnOffLights();
+    }
+
+    function endGame(win, reason) {
+      gameActive = false;
+      jumpscareTarget = null;
+      if (camOpen) toggleCam();
+      if (maskOn) toggleMask();
+      turnOffLights();
+      const overlay = document.getElementById('screen-overlay');
+      const title = document.getElementById('screen-title');
+      const desc = document.getElementById('screen-desc');
+      overlay.style.display = 'flex';
+      title.innerText = win ? "¡6:00 AM - SOBREVIVISTE A LOS 11!" : "FIN DEL TURNO";
+      title.style.color = win ? "#00e676" : "#ff1744";
+      desc.innerText = reason;
+    }
+
+    // Función auxiliar para IA estándar (Pasillo/Ducto -> Oficina -> Máscara)
+    function updateStandardAI(bot, dt, t0, t1, name, key) {
+      bot.timer += dt;
+      if (bot.state === 0 && bot.timer > t0) {
+        bot.state = 1; bot.timer = 0;
+      } else if (bot.state === 1 && bot.timer > t1) {
+        bot.state = 2; bot.timer = 0;
+        if (camOpen) toggleCam();
+      } else if (bot.state === 2) {
+        if (maskOn) {
+          if (bot.timer > 2.0) { bot.state = 0; bot.timer = 0; } // Se van más rápido con máscara
+        } else if (bot.timer > 4.8) { // Más tiempo para reaccionar (4.8 segundos)
+          triggerJumpscare(key, `${name} entró a tu oficina y no te pusiste la máscara a tiempo.`);
+        }
+      }
+    }
+
+    let lastTime = performance.now();
+
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      if (!gameActive) return;
+
+      if (jumpscareTarget) {
+        jumpscareTimer += dt;
+        drawOfficeHD();
+        const shakeX = (Math.random() - 0.5) * 60;
+        const shakeY = (Math.random() - 0.5) * 60;
+        const cx = width / 2 + shakeX, cy = height * 0.58 + shakeY;
+        const z = 2.4 + Math.sin(jumpscareTimer * 25) * 0.35;
+        if (jumpscareTarget === "toyFreddy") drawToyFreddy(cx, cy, z);
+        if (jumpscareTarget === "toyBonnie") drawToyBonnie(cx, cy, z);
+        if (jumpscareTarget === "toyChica") drawToyChica(cx, cy, z);
+        if (jumpscareTarget === "mangle") drawMangle(cx, cy, z);
+        if (jumpscareTarget === "wFreddy") drawWitheredFreddy(cx, cy, z);
+        if (jumpscareTarget === "wBonnie") drawWitheredBonnie(cx, cy, z);
+        if (jumpscareTarget === "wChica") drawWitheredChica(cx, cy, z);
+        if (jumpscareTarget === "foxy") drawWitheredFoxy(cx, cy, z);
+        if (jumpscareTarget === "puppet") drawPuppet(cx, cy, z);
+        if (jumpscareTarget === "golden") drawGoldenFreddy(cx, cy, z);
+        if (jumpscareTimer > 1.35) endGame(false, jumpscareReason);
+        return;
+      }
+
+      fanAngle += dt * 20;
+      flickerTimer += dt;
+      if (flickerTimer > 0.14) { flickerTimer = 0; lightFlicker = Math.random() > 0.06 ? 1 : 0.78; }
+
+      // 45 segundos reales = 1 hora en el juego (Noche más ágil y accesible)
+      timeSeconds += dt;
+      const hour = Math.floor(timeSeconds / 45);
+      document.getElementById('clock').innerText = (hour === 0 ? 12 : hour) + ":00 AM";
+      if (hour >= 6) return endGame(true, "¡Increíble! Sobreviviste a los 11 animatrónicos hasta las 6:00 AM.");
+
+      // Batería con consumo reducido
+      if (leftVentOn || flashlightOn || rightVentOn) {
+        battery = Math.max(0, battery - dt * 1.15);
+        if (battery === 0) turnOffLights();
+      }
+      document.getElementById('battery').innerText = Math.ceil(battery);
+
+      // Caja de música (baja más lento y sube más rápido)
+      if (winding && camOpen && currentCam === 5) {
+        musicBox = Math.min(100, musicBox + dt * 36);
+      } else {
+        musicBox = Math.max(0, musicBox - dt * 2.1);
+      }
+      document.getElementById('music-bar').style.width = musicBox + "%";
+      document.getElementById('puppet-warning').style.display = musicBox < 30 ? 'block' : 'none';
+      if (musicBox <= 0) return triggerJumpscare("puppet", "La caja de música llegó a 0% y Puppet te atacó.");
+
+      // Actualizar los 7 animatrónicos estándar con tiempos escalonados
+      updateStandardAI(ai.toyBonnie, dt, 14, 10, "Toy Bonnie", "toyBonnie");
+      updateStandardAI(ai.toyChica, dt, 18, 10, "Toy Chica", "toyChica");
+      updateStandardAI(ai.toyFreddy, dt, 24, 11, "Toy Freddy", "toyFreddy");
+      updateStandardAI(ai.mangle, dt, 29, 10, "Mangle", "mangle");
+      updateStandardAI(ai.wBonnie, dt, 35, 10, "Withered Bonnie", "wBonnie");
+      updateStandardAI(ai.wChica, dt, 41, 10, "Withered Chica", "wChica");
+      updateStandardAI(ai.wFreddy, dt, 47, 11, "Withered Freddy", "wFreddy");
+
+      // IA Balloon Boy (Entra por ducto izquierdo y roba pilas, no mata directo)
+      if (!bbDisabledLights) {
+        ai.bb.timer += dt;
+        if (ai.bb.state === 0 && ai.bb.timer > 22) {
+          ai.bb.state = 1; ai.bb.timer = 0;
+        } else if (ai.bb.state === 1 && ai.bb.timer > 10) {
+          if (maskOn) {
+            ai.bb.state = 0; ai.bb.timer = 0;
+          } else {
+            ai.bb.state = 2;
+            bbDisabledLights = true;
+            turnOffLights();
+            document.getElementById('bb-warning').style.display = 'block';
+          }
+        }
+      }
+
+      // IA Withered Foxy (Pasillo Central)
+      ai.foxy.timer += dt;
+      if (!ai.foxy.active && ai.foxy.timer > 20) {
+        ai.foxy.active = true; ai.foxy.timer = 0; ai.foxy.stun = 0;
+      } else if (ai.foxy.active) {
+        if (flashlightOn) {
+          ai.foxy.stun += dt;
+          if (ai.foxy.stun > 1.8) { ai.foxy.active = false; ai.foxy.timer = 0; }
+        } else if (ai.foxy.timer > 12) {
+          return triggerJumpscare("foxy", "Withered Foxy estaba en el pasillo y no lo alumbraste a tiempo.");
+        }
+      }
+
+      // IA Golden Freddy (Aparición aleatoria en oficina)
+      if (!ai.golden.active) {
+        ai.golden.cooldown -= dt;
+        if (ai.golden.cooldown <= 0 && !camOpen) {
+          ai.golden.active = true;
+          ai.golden.timer = 0;
+        }
+      } else {
+        ai.golden.timer += dt;
+        if (maskOn || camOpen) {
+          if (ai.golden.timer > 1.2) {
+            ai.golden.active = false;
+            ai.golden.cooldown = 38;
+          }
+        } else if (ai.golden.timer > 4.2) {
+          return triggerJumpscare("golden", "Golden Freddy apareció en tu oficina y no te pusiste la máscara ni abriste las cámaras.");
+        }
+      }
+
+      // Estado de cámaras
+      let status = "Todo despejado.";
+      if (currentCam === 2 && (ai.foxy.active || ai.toyFreddy.state === 1 || ai.wFreddy.state === 1)) status = "¡ALERTA! Movimiento en el pasillo central.";
+      if (currentCam === 3 && (ai.toyChica.state === 1 || ai.bb.state === 1 || ai.wBonnie.state === 1)) status = "¡PELIGRO! Actividad en conducto izquierdo.";
+      if (currentCam === 4 && (ai.toyBonnie.state === 1 || ai.mangle.state === 1 || ai.wChica.state === 1)) status = "¡PELIGRO! Actividad en conducto derecho.";
+      if (currentCam === 5) status = "Nivel de cuerda: " + Math.round(musicBox) + "%";
+      document.getElementById('cam-status').innerText = status;
+
+      cameraOffsetX += (mouseX - cameraOffsetX) * 0.1;
+
+      if (camOpen) drawCameraFeedHD();
+      else drawOfficeHD();
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
